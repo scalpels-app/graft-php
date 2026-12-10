@@ -1,0 +1,45 @@
+# Locks each push to main in the Go or Rust app that serves this Laravel app,
+# by updating `commit` in that app's graft.lock. The app's CI then checks the
+# pair and deploys it.
+#
+# Setup, once:
+#   - Repository variable GRAFT_APP: the Go or Rust app's repo, such as acme/shop-go.
+#   - Repository secret GRAFT_TOKEN: a fine-grained token with Contents
+#     read and write on that repo only. A commit made with this workflow's own
+#     GITHUB_TOKEN wouldn't start the app's CI, so a token is needed.
+name: Graft
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: graft
+  cancel-in-progress: false
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lock ${{ github.sha }} in ${{ vars.GRAFT_APP }}
+        env:
+          GH_TOKEN: ${{ secrets.GRAFT_TOKEN }}
+          APP: ${{ vars.GRAFT_APP }}
+          SHA: ${{ github.sha }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            file=$(gh api "repos/$APP/contents/graft.lock")
+            old=$(jq -r .content <<<"$file" | base64 -d)
+            new=$(sed "s/^commit[[:space:]]*=.*/commit     = \"$SHA\"/" <<<"$old")
+            if [ "$old" = "$new" ]; then echo "Already locked at $SHA"; exit 0; fi
+            if gh api -X PUT "repos/$APP/contents/graft.lock" \
+              -f message="Lock ${GITHUB_REPOSITORY#*/} at ${SHA:0:12}" \
+              -f content="$(printf '%s\n' "$new" | base64 -w0)" \
+              -f sha="$(jq -r .sha <<<"$file")" >/dev/null; then
+              echo "Locked $GITHUB_REPOSITORY at $SHA in $APP"
+              exit 0
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1

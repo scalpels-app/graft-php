@@ -1,0 +1,26 @@
+{
+    "name": "scalpels/graft",
+    "description": "The Laravel side of Graft: serve parts of a Laravel app from Go or Rust while the rest stays in PHP.",
+    "keywords": ["laravel", "graft", "go", "rust", "frankenphp"],
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^12.0|^13.0",
+        "illuminate/console": "^12.0|^13.0",
+        "illuminate/queue": "^12.0|^13.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Scalpels\\Graft\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Scalpels\\Graft\\GraftServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable"
+}
