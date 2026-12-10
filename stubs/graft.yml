@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   lock:
+    # Does nothing until GRAFT_APP is set.
+    if: vars.GRAFT_APP != ''
     runs-on: ubuntu-latest
     steps:
       - name: Lock ${{ github.sha }} in ${{ vars.GRAFT_APP }}
