@@ -28,7 +28,7 @@ class StatusCommand extends Command
             $e['kind'],
             $e['class'].(isset($e['method']) ? '@'.$e['method'] : ''),
             implode("\n", $e['routes'] ?? []) ?: ($e['name'] ?? ($e['kind'] === 'job' ? 'queue: '.Graft::queue() : '')),
-            $e['to'].(isset($e['at']) ? ': '.$e['at'] : ''),
+            implode(', ', (array) $e['to']).(isset($e['at']) ? ': '.$e['at'] : ''),
         ], $entries));
 
         return self::SUCCESS;

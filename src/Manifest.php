@@ -18,7 +18,7 @@ use Symfony\Component\Finder\Finder;
  *   - class, and method for an action
  *   - name: the command's name, for commands
  *   - routes: "METHOD /uri" for controllers and actions
- *   - to, at: from the attribute
+ *   - to: the apps that serve it now, as a list; at: from the attribute
  *   - file, lines: where the marked code is, relative to the app
  *   - hash: sha256 of the marked code (the class or the method), so the Go
  *     or Rust app can tell when ported code changed in PHP after the port
@@ -58,6 +58,14 @@ final class Manifest
     public function ofKind(string $kind): array
     {
         return array_values(array_filter($this->entries, fn ($e) => $e['kind'] === $kind));
+    }
+
+    /**
+     * Only the entries ported to $runtime, such as "go".
+     */
+    public function for(string $runtime): self
+    {
+        return new self(array_values(array_filter($this->entries, fn ($e) => in_array($runtime, (array) $e['to'], true))));
     }
 
     /** @return list<string> */
@@ -161,7 +169,7 @@ final class Manifest
         $lines = array_slice(file($file), $start - 1, $end - $start + 1);
 
         return [
-            'to' => $ported->to,
+            'to' => array_values((array) $ported->to),
             'at' => $ported->at,
             'file' => ltrim(str_replace('\\', '/', substr($file, strlen($app->basePath()))), '/'),
             'lines' => $start.'-'.$end,

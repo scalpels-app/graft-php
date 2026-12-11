@@ -1,12 +1,13 @@
-# Locks each push to main in the Go or Rust app that serves this Laravel app,
-# by updating `commit` in that app's graft.lock. The app's CI then checks the
+# Locks each push to main in the Go and Rust apps that serve this Laravel app,
+# by updating `commit` in each app's graft.lock. Each app's CI then checks the
 # pair and deploys it.
 #
 # Setup, once:
-#   - Repository variable GRAFT_APP: the Go or Rust app's repo, such as acme/shop-go.
+#   - Repository variable GRAFT_APPS: the apps' repos, separated by spaces,
+#     such as "acme/shop-go acme/shop-rust".
 #   - Repository secret GRAFT_TOKEN: a fine-grained token with Contents
-#     read and write on that repo only. A commit made with this workflow's own
-#     GITHUB_TOKEN wouldn't start the app's CI, so a token is needed.
+#     read and write on those repos only. A commit made with this workflow's
+#     own GITHUB_TOKEN wouldn't start the apps' CI, so a token is needed.
 name: Graft
 
 on:
@@ -20,28 +21,35 @@ concurrency:
 
 jobs:
   lock:
-    # Does nothing until GRAFT_APP is set.
-    if: vars.GRAFT_APP != ''
+    # Does nothing until GRAFT_APPS is set.
+    if: vars.GRAFT_APPS != ''
     runs-on: ubuntu-latest
     steps:
-      - name: Lock ${{ github.sha }} in ${{ vars.GRAFT_APP }}
+      - name: Lock ${{ github.sha }} in ${{ vars.GRAFT_APPS }}
         env:
           GH_TOKEN: ${{ secrets.GRAFT_TOKEN }}
-          APP: ${{ vars.GRAFT_APP }}
+          APPS: ${{ vars.GRAFT_APPS }}
           SHA: ${{ github.sha }}
         run: |
-          for attempt in 1 2 3 4 5; do
-            file=$(gh api "repos/$APP/contents/graft.lock")
-            old=$(jq -r .content <<<"$file" | base64 -d)
-            new=$(sed "s/^commit[[:space:]]*=.*/commit     = \"$SHA\"/" <<<"$old")
-            if [ "$old" = "$new" ]; then echo "Already locked at $SHA"; exit 0; fi
-            if gh api -X PUT "repos/$APP/contents/graft.lock" \
-              -f message="Lock ${GITHUB_REPOSITORY#*/} at ${SHA:0:12}" \
-              -f content="$(printf '%s\n' "$new" | base64 -w0)" \
-              -f sha="$(jq -r .sha <<<"$file")" >/dev/null; then
-              echo "Locked $GITHUB_REPOSITORY at $SHA in $APP"
-              exit 0
-            fi
-            sleep $((attempt * 3))
-          done
-          exit 1
+          lock() {
+            local app=$1 attempt file old new
+            for attempt in 1 2 3 4 5; do
+              file=$(gh api "repos/$app/contents/graft.lock")
+              old=$(jq -r .content <<<"$file" | base64 -d)
+              new=$(sed "s/^commit[[:space:]]*=.*/commit     = \"$SHA\"/" <<<"$old")
+              if [ "$old" = "$new" ]; then echo "$app: already locked at $SHA"; return 0; fi
+              if gh api -X PUT "repos/$app/contents/graft.lock" \
+                -f message="Lock ${GITHUB_REPOSITORY#*/} at ${SHA:0:12}" \
+                -f content="$(printf '%s\n' "$new" | base64 -w0)" \
+                -f sha="$(jq -r .sha <<<"$file")" >/dev/null; then
+                echo "$app: locked $GITHUB_REPOSITORY at $SHA"
+                return 0
+              fi
+              sleep $((attempt * 3))
+            done
+            echo "::error::Couldn't update graft.lock in $app"
+            return 1
+          }
+          failed=0
+          for app in ${APPS//,/ }; do lock "$app" || failed=1; done
+          exit $failed

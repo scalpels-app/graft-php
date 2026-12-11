@@ -32,7 +32,9 @@ class GraftServiceProvider extends ServiceProvider
         }
 
         $this->app->booted(function () {
-            $manifest = $this->app->make(Manifest::class);
+            // Only what this app took over: a job ported to Rust alone
+            // still runs on PHP's queue inside the Go app.
+            $manifest = $this->app->make(Manifest::class)->for(Graft::runtime());
 
             // Ported jobs go to the queue the Go or Rust worker takes.
             if ($jobs = $manifest->jobClasses()) {
@@ -93,7 +95,7 @@ class GraftServiceProvider extends ServiceProvider
                 Log::warning('Graft: ported code ran in PHP', [
                     'route' => $event->request->method().' /'.ltrim($event->route->uri(), '/'),
                     'action' => $class.'@'.$method,
-                    'ported_to' => $entry['to'],
+                    'ported_to' => Graft::runtime(),
                     'at' => $entry['at'] ?? null,
                 ]);
             }

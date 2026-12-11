@@ -39,4 +39,6 @@ The Go or Rust app's `graft:check` reads the same list. It fails when a ported m
 
 ## Deploying on every push
 
-Copy [`stubs/graft.yml`](stubs/graft.yml) to `.github/workflows/graft.yml`. On every push to `main` it moves the commit in the Go or Rust app's `graft.lock`, and that app's CI checks the pair and deploys it. It needs a repository variable `GRAFT_APP` (such as `acme/shop-go`) and a secret `GRAFT_TOKEN` with Contents write on that repo only.
+Copy [`stubs/graft.yml`](stubs/graft.yml) to `.github/workflows/graft.yml`. On every push to `main` it moves the commit in the Go or Rust app's `graft.lock`, and that app's CI checks the pair and deploys it. It needs a repository variable `GRAFT_APPS` (such as `acme/shop-go`, or several separated by spaces) and a secret `GRAFT_TOKEN` with Contents write on those repos only.
+
+When both a Go and a Rust app serve the same PHP app, list each one that took a piece over: `#[Ported(to: ['go', 'rust'])]`. Each app acts only on the code ported to it.
